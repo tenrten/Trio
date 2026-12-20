@@ -4,6 +4,7 @@ import WidgetKit
 @main struct LiveActivityBundle: WidgetBundle {
     var body: some Widget {
         LiveActivity()
+        TrioHomeWidget()
         #if canImport(AlarmKit)
             if #available(iOS 26.0, *) {
                 MealTimeReminderWidget()

@@ -165,7 +165,8 @@ platform :ios do
     app_group_identifiers = {
       "#{BUNDLE_ID}" => "Trio",
       "#{BUNDLE_ID}.watchkitapp" => "Trio Watch App",
-      "#{BUNDLE_ID}.watchkitapp.TrioWatchComplication" => "Trio Watch Complication"
+      "#{BUNDLE_ID}.watchkitapp.TrioWatchComplication" => "Trio Watch Complication",
+      "#{BUNDLE_ID}.LiveActivity" => "Trio LiveActivity"
     }
     missing_app_group = lambda do
       app_group_identifiers.keys.reject do |id|
@@ -320,7 +321,9 @@ platform :ios do
       Spaceship::ConnectAPI::BundleIdCapability::Type::HEALTHKIT
     ])
 
-    configure_bundle_id("Trio LiveActivity", "#{BUNDLE_ID}.LiveActivity", [])
+    configure_bundle_id("Trio LiveActivity", "#{BUNDLE_ID}.LiveActivity", [
+      Spaceship::ConnectAPI::BundleIdCapability::Type::APP_GROUPS
+    ])
     
   end
 

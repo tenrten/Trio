@@ -418,6 +418,21 @@ final class LiveActivityData: ObservableObject {
             widgetItems: data.widgetItems
         )
 
+        // Home Screen and Lock Screen widget: written whether or not the Live Activity is enabled.
+        HomeWidgetSnapshot(
+            bg: content.bg,
+            unit: content.unit,
+            glucose: content.glucose,
+            direction: content.direction,
+            change: content.change,
+            glucoseDate: bg.date,
+            loopDate: content.date,
+            iob: content.detailedViewState.iob,
+            cob: content.detailedViewState.cob,
+            highGlucose: content.highGlucose,
+            lowGlucose: content.lowGlucose
+        ).save()
+
         await pushUpdate(content)
     }
 }
