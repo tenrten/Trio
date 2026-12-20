@@ -69,11 +69,22 @@ jobs:
         shell: bash
 
   test:
-    name: Run Unit Tests
-    runs-on: xcode-27
+    name: Run Unit Tests (${{ matrix.id }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Workaround for actions/runner-images#15553: the xcode-27 image
+          # 20261216.0451 overloads once an iOS simulator boots. Same source
+          # tree, tested on runner/Xcode/simulator combinations that still work.
+          - { id: macos26-xcode26.2-ios26.2, runner: macos-26, xcode: Xcode_26.2, runtime: iOS-26-2, os: "26.2" }
+          - { id: macos26-xcode26.6-ios26.5, runner: macos-26, xcode: Xcode_26.6, runtime: iOS-26-5, os: "26.5" }
+          - { id: xcode27-xcode27.2-ios27.2, runner: xcode-27, xcode: Xcode_27.2, runtime: iOS-27-2, os: "27.2" }
 
     env:
-      DESTINATION: "platform=iOS Simulator,name=iPhone 17,OS=27.0"
+      DESTINATION: "platform=iOS Simulator,name=iPhone 17,OS=${{ matrix.os }}"
       # Default DerivedData location — deliberately OUTSIDE the repo working
       # tree. The Swiftformat build phase formats "${SRCROOT}", so anything
       # placed inside the checkout (as an earlier revision did with
@@ -85,7 +96,7 @@ jobs:
 
     steps:
       - name: Select Xcode version
-        run: sudo xcode-select -s /Applications/Xcode_27.0.app/Contents/Developer
+        run: sudo xcode-select -s /Applications/${{ matrix.xcode }}.app/Contents/Developer
 
       - name: Checkout code
         uses: actions/checkout@v5
@@ -109,10 +120,10 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ~/Library/Developer/Xcode/DerivedData
-          key: ${{ runner.os }}-xcode27.0-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-${{ github.sha }}
+          key: ${{ runner.os }}-${{ matrix.id }}-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-xcode27.0-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-
-            ${{ runner.os }}-xcode27.0-dd-
+            ${{ runner.os }}-${{ matrix.id }}-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-
+            ${{ runner.os }}-${{ matrix.id }}-dd-
 
       # SwiftFormat is built from source by the Xcode build phase via
       # `swift run --package-path BuildTools`. Cache its build dir so that
@@ -121,9 +132,9 @@ jobs:
         uses: actions/cache@v5
         with:
           path: BuildTools/.build
-          key: ${{ runner.os }}-xcode27.0-buildtools-${{ hashFiles('BuildTools/Package.swift', 'BuildTools/Package.resolved') }}
+          key: ${{ runner.os }}-${{ matrix.id }}-buildtools-${{ hashFiles('BuildTools/Package.swift', 'BuildTools/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-xcode27.0-buildtools-
+            ${{ runner.os }}-${{ matrix.id }}-buildtools-
 
       - name: List available simulators
         run: xcrun simctl list devices available
@@ -134,7 +145,7 @@ jobs:
         run: |
           UDID=$(xcrun simctl list -j devices available | python3 -c '
           import json, sys
-          devices = json.load(sys.stdin)["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-27-0"]
+          devices = json.load(sys.stdin)["devices"]["com.apple.CoreSimulator.SimRuntime.${{ matrix.runtime }}"]
           print(next(d["udid"] for d in devices if d["name"] == "iPhone 17"))
           ')
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
@@ -202,7 +213,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: xcodebuild-build-log
+          name: xcodebuild-build-log-${{ matrix.id }}
           path: xcodebuild-build.log
           if-no-files-found: ignore
 
@@ -240,11 +251,11 @@ jobs:
         # dev pushes only: refreshes the shared 5.4 GB baseline (and lets the
         # compilation cache accumulate). PRs restore it warm but never re-upload
         # it, so a PR run pays no save cost and PRs don't evict each other.
-        if: always() && github.event_name == 'push' && steps.dd-restore.outputs.cache-hit != 'true'
+        if: false
         uses: actions/cache/save@v5
         with:
           path: ~/Library/Developer/Xcode/DerivedData
-          key: ${{ runner.os }}-xcode27.0-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-${{ github.sha }}
+          key: ${{ runner.os }}-${{ matrix.id }}-dd-${{ hashFiles('**/Package.resolved', '.submodule-status') }}-${{ github.sha }}
 
       - name: Wait for simulator boot
         run: |
@@ -307,7 +318,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: xcodebuild-test-log
+          name: xcodebuild-test-log-${{ matrix.id }}
           path: xcodebuild.log
           if-no-files-found: ignore
 
